@@ -27,6 +27,11 @@ class DateTimePaginationSchema(ma.Schema):
             raise ValidationError('Cannot specify both offset and after')
 
 
+class PostPaginationSchema(DateTimePaginationSchema):
+    q = ma.String(load_only=True, metadata={
+        'description': 'Match a substring of the post text, ignoring case.'})
+
+
 class StringPaginationSchema(ma.Schema):
     class Meta:
         ordered = True
