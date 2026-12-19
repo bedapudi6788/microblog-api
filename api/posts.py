@@ -6,7 +6,7 @@ from api.models import User, Post
 from api.schemas import PostSchema
 from api.auth import token_auth
 from api.decorators import paginated_response
-from api.schemas import DateTimePaginationSchema
+from api.schemas import PostPaginationSchema
 
 posts = Blueprint('posts', __name__)
 post_schema = PostSchema()
@@ -40,7 +40,8 @@ def get(id):
 @authenticate(token_auth)
 @paginated_response(posts_schema, order_by=Post.timestamp,
                     order_direction='desc',
-                    pagination_schema=DateTimePaginationSchema)
+                    pagination_schema=PostPaginationSchema,
+                    search_column=Post.text)
 def all():
     """Retrieve all posts"""
     return Post.select()
@@ -50,7 +51,8 @@ def all():
 @authenticate(token_auth)
 @paginated_response(posts_schema, order_by=Post.timestamp,
                     order_direction='desc',
-                    pagination_schema=DateTimePaginationSchema)
+                    pagination_schema=PostPaginationSchema,
+                    search_column=Post.text)
 @other_responses({404: 'User not found'})
 def user_all(id):
     """Retrieve all posts from a user"""
@@ -91,7 +93,8 @@ def delete(id):
 @authenticate(token_auth)
 @paginated_response(posts_schema, order_by=Post.timestamp,
                     order_direction='desc',
-                    pagination_schema=DateTimePaginationSchema)
+                    pagination_schema=PostPaginationSchema,
+                    search_column=Post.text)
 def feed():
     """Retrieve the user's post feed"""
     user = token_auth.current_user()

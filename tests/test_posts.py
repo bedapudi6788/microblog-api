@@ -6,6 +6,59 @@ from tests.base_test_case import BaseTestCase
 
 
 class PostTests(BaseTestCase):
+    def test_search_scope_and_literal_characters(self):
+        me = db.session.get(User, 1)
+        friend = User(username='friend', email='friend@example.com')
+        other = User(username='other', email='other@example.com')
+        db.session.add_all([friend, other])
+        db.session.flush()
+        me.follow(friend)
+        db.session.add_all([
+            Post(author=me, text='My Test%_post'),
+            Post(author=me, text='TestXY'),
+            Post(author=me, text='Test%X'),
+            Post(author=friend, text='A TEST%_match'),
+            Post(author=other, text='Another test%_match'),
+        ])
+        db.session.commit()
+
+        for path, expected in [
+            ('/api/posts', {'test', 'friend', 'other'}),
+            ('/api/users/1/posts', {'test'}),
+            ('/api/feed', {'test', 'friend'}),
+        ]:
+            with self.subTest(path=path):
+                rv = self.client.get(path, query_string={'q': 'eSt%_'})
+                assert rv.status_code == 200
+                assert rv.json['pagination']['total'] == len(expected)
+                authors = {p['author']['username'] for p in rv.json['data']}
+                assert authors == expected
+
+    def test_search_pagination(self):
+        me = db.session.get(User, 1)
+        now = naive_utcnow()
+        for i, text in enumerate(['skip', 'First', 'skip', 'Last']):
+            db.session.add(Post(author=me, text=text,
+                                timestamp=now - timedelta(minutes=i)))
+        db.session.commit()
+
+        first = self.client.get('/api/posts?q=ST&limit=1').json
+        assert first['data'][0]['text'] == 'First'
+        assert first['pagination']['total'] == 2
+        timestamp = first['data'][0]['timestamp']
+        for cursor in [{'offset': 1}, {'after': timestamp}]:
+            page = self.client.get('/api/posts', query_string={
+                'q': 'ST', 'limit': 1, **cursor}).json
+            assert [p['text'] for p in page['data']] == ['Last']
+            assert page['pagination'] == {
+                'offset': 1, 'limit': 1, 'count': 1, 'total': 2}
+
+        empty = self.client.get('/api/posts?q=missing').json
+        assert empty['data'] == []
+        assert empty['pagination']['total'] == 0
+        unfiltered = self.client.get('/api/posts?q=').json
+        assert unfiltered['pagination']['total'] == 4
+
     def test_new_post(self):
         rv = self.client.post('/api/posts', json={
             'text': 'This is a test post',

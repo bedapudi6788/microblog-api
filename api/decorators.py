@@ -8,13 +8,17 @@ from api.schemas import StringPaginationSchema, PaginatedCollection
 
 def paginated_response(schema, max_limit=25, order_by=None,
                        order_direction='asc',
-                       pagination_schema=StringPaginationSchema):
+                       pagination_schema=StringPaginationSchema,
+                       search_column=None):
     def inner(f):
         @wraps(f)
         def paginate(*args, **kwargs):
             args = list(args)
             pagination = args.pop(-1)
             select_query = f(*args, **kwargs)
+            if search_column is not None and pagination.get('q'):
+                select_query = select_query.where(
+                    search_column.icontains(pagination['q'], autoescape=True))
             if order_by is not None:
                 o = order_by.desc() if order_direction == 'desc' else order_by
                 select_query = select_query.order_by(o)
